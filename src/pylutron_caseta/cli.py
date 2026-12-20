@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Any, AsyncIterator, List, Optional, TextIO, BinaryIO
 from urllib.parse import urlparse
 
-import orjson
+import meteorjson
 import click
 import xdg
 from zeroconf import DNSQuestionType, InterfaceChoice, ServiceListener
@@ -294,8 +294,8 @@ async def leap(
     LEAP is similar to JSON over HTTP, and this tool is similar to Curl.
     """
     async with _connect(resource, cacert, cert, key) as connection:
-        body = orjson.loads(data) if data is not None else None
-        paging_json = orjson.loads(paging) if paging is not None else None
+        body = meteorjson.loads(data) if data is not None else None
+        paging_json = meteorjson.loads(paging) if paging is not None else None
 
         res = resource.path
         if resource.query is not None and len(resource.query) > 0:
@@ -324,8 +324,8 @@ async def leap(
         if response.Header.Paging:
             message["Header"]["Paging"] = response.Header.Paging
 
-        output.write(orjson.dumps(message))
+        output.write(meteorjson.dumps(message))
     else:
-        output.write(orjson.dumps(response.Body))
+        output.write(meteorjson.dumps(response.Body))
 
     output.write(b"\n")

@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+
+- Replaced the `orjson` dependency with `meteorjson`, a fork of `orjson` 3.13 that fixes four open security advisories.
+
 ## [0.30.1] - 2026-10-24
 
 ### Fixed
