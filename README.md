@@ -65,6 +65,28 @@ async def example():
 asyncio.run(example())
 ```
 
+### Control lighting in a HomeWorks QSX area
+
+Use `set_area_lighting_level` to send one native `GoToGroupLightingLevel`
+command to a QSX area. Choose the area ID from `bridge.areas` after connecting.
+The processor determines which lights respond. Use `set_value` when you want
+to change only one device.
+
+```py
+from datetime import timedelta
+
+from pylutron_caseta.color_value import WarmCoolColorValue
+
+# area_id is a string identifying an area in the Lutron project.
+await bridge.set_area_lighting_level(area_id, 60, fade_time=timedelta(seconds=2))
+await bridge.set_area_lighting_level(area_id, color_value=WarmCoolColorValue(3000))
+await bridge.set_area_lighting_level(area_id, 0)
+```
+
+Pass a level from 0 to 100, a color for compatible lights, or both. A color-only
+command omits the level. If the processor rejects the command, the bridge raises
+`BridgeResponseError` without sending any per-device commands.
+
 ### Open/close/stop covers
 
 HomeWorks QSX and RadioRA 3 projects expose logical zones through the LEAP
