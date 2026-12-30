@@ -505,6 +505,58 @@ class Smartbridge:
                 },
             )
 
+    async def set_area_lighting_level(
+        self,
+        area_id: str,
+        value: Optional[int] = None,
+        fade_time: Optional[timedelta] = None,
+        color_value: Optional[ColorMode] = None,
+    ) -> None:
+        """Set the lighting level or color of a processor-defined area on QSX.
+
+        :param area_id: area ID from ``areas``
+        :param value: level from 0 (off) to 100, optional when setting color
+        :param fade_time: transition duration, with millisecond precision
+        :param color_value: color or color temperature for compatible lights
+
+        The processor selects the lights in the area. Errors propagate without
+        retrying the command on individual zones.
+        """
+        if area_id not in self.areas:
+            raise KeyError(f"Unknown area {area_id}")
+        if value is None and color_value is None:
+            raise ValueError("A lighting level or color is required")
+
+        params: Dict[str, Any] = {}
+        if value is not None:
+            if (
+                isinstance(value, bool)
+                or not isinstance(value, int)
+                or not 0 <= value <= 100
+            ):
+                raise ValueError("Lighting level must be an integer from 0 to 100")
+            params["Level"] = value
+        if color_value is not None:
+            params.update(color_value.get_spectrum_tuning_level_parameters())
+        if fade_time is not None:
+            if fade_time < timedelta(0):
+                raise ValueError("Fade time must be non-negative")
+            fade = _format_duration(fade_time)
+            if milliseconds := fade_time.microseconds // 1000:
+                fade += f".{milliseconds:03}"
+            params["FadeTime"] = fade
+
+        await self._request(
+            "CreateRequest",
+            f"/area/{area_id}/commandprocessor",
+            {
+                "Command": {
+                    "CommandType": "GoToGroupLightingLevel",
+                    "GroupLightingLevelParameters": params,
+                }
+            },
+        )
+
     async def _send_zone_create_request(self, device_id: str, command: str):
         zone_id = self._get_zone_id(device_id)
         if not zone_id:

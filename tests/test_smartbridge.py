@@ -32,6 +32,7 @@ from pylutron_caseta import (
     OCCUPANCY_GROUP_UNKNOWN,
     BUTTON_STATUS_PRESSED,
     BridgeDisconnectedError,
+    BridgeResponseError,
     smartbridge,
     color_value,
 )
@@ -2233,6 +2234,93 @@ async def test_ra3_set_value_with_fade(ra3_bridge: Bridge):
     ra3_bridge.leap.requests.task_done()
     task.cancel()
     await ra3_bridge.target.close()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    "options, expected",
+    [
+        ({"value": 0}, {"Level": 0}),
+        (
+            {"value": 100, "fade_time": timedelta(0)},
+            {"Level": 100, "FadeTime": "00:00:00"},
+        ),
+        (
+            {
+                "value": 42,
+                "fade_time": timedelta(milliseconds=1250),
+                "color_value": color_value.WarmCoolColorValue(3000),
+            },
+            {
+                "Level": 42,
+                "FadeTime": "00:00:01.250",
+                "ColorTuningStatus": {"WhiteTuningLevel": {"Kelvin": 3000}},
+            },
+        ),
+        (
+            {"color_value": color_value.FullColorValue(120, 80)},
+            {"ColorTuningStatus": {"HSVTuningLevel": {"Hue": 120, "Saturation": 80}}},
+        ),
+    ],
+)
+async def test_qsx_set_area_lighting_level(qsx_processor: Bridge, options, expected):
+    """Send one area command even when the area contains multiple lights."""
+    task = asyncio.create_task(
+        qsx_processor.target.set_area_lighting_level("804", **options)
+    )
+    command, response = await qsx_processor.leap.requests.get()
+    assert command == Request(
+        communique_type="CreateRequest",
+        url="/area/804/commandprocessor",
+        body={
+            "Command": {
+                "CommandType": "GoToGroupLightingLevel",
+                "GroupLightingLevelParameters": expected,
+            }
+        },
+    )
+    response.set_result(
+        Response(
+            Header=ResponseHeader(StatusCode=ResponseStatus(204, "No Content")),
+            CommuniqueType="CreateResponse",
+        )
+    )
+    qsx_processor.leap.requests.task_done()
+    await task
+    assert qsx_processor.leap.requests.empty()
+
+
+@pytest.mark.asyncio
+async def test_qsx_area_lighting_rejected(qsx_processor: Bridge):
+    """Propagate an unsupported command without falling back to zone writes."""
+    task = asyncio.create_task(qsx_processor.target.set_area_lighting_level("804", 50))
+    command, response = await qsx_processor.leap.requests.get()
+    assert command.url == "/area/804/commandprocessor"
+    error = Response(
+        Header=ResponseHeader(StatusCode=ResponseStatus(400, "Bad Request"))
+    )
+    response.set_result(error)
+    qsx_processor.leap.requests.task_done()
+    with pytest.raises(BridgeResponseError) as exc:
+        await task
+    assert exc.value.response is error
+    assert qsx_processor.leap.requests.empty()
+
+
+@pytest.mark.asyncio
+async def test_qsx_area_lighting_invalid(qsx_processor: Bridge):
+    """Reject unknown areas and invalid parameters before sending anything."""
+    set_level = qsx_processor.target.set_area_lighting_level
+    with pytest.raises(KeyError):
+        await set_level("99999", 50)
+    with pytest.raises(ValueError):
+        await set_level("804", fade_time=timedelta(seconds=1))
+    for value in (-1, 101, True, 1.5):
+        with pytest.raises(ValueError):
+            await set_level("804", value)
+    with pytest.raises(ValueError):
+        await set_level("804", 50, fade_time=timedelta(seconds=-1))
+    assert qsx_processor.leap.requests.empty()
 
 
 @pytest.mark.asyncio
