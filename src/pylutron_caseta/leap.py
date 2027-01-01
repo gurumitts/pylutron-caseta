@@ -6,7 +6,7 @@ import re
 import uuid
 from typing import Callable, Dict, List, Optional, Tuple
 
-import orjson
+import meteorjson
 
 from . import BridgeDisconnectedError
 from .messages import Response
@@ -69,7 +69,7 @@ class LeapProtocol:
         future.add_done_callback(clean_up)
 
         try:
-            text = orjson.dumps(cmd)
+            text = meteorjson.dumps(cmd)
             _LOG.debug("sending %s", text)
             self._writer.writelines((text, b"\r\n"))
 
@@ -85,7 +85,7 @@ class LeapProtocol:
             if received == b"":
                 break
 
-            resp_json = orjson.loads(received)
+            resp_json = meteorjson.loads(received)
 
             if isinstance(resp_json, dict):
                 tag = resp_json.get("Header", {}).pop("ClientTag", None)

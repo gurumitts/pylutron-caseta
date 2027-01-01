@@ -8,7 +8,7 @@ import ssl
 import tempfile
 from typing import AsyncIterator, Callable, Optional, Tuple, TypedDict
 
-import orjson
+import meteorjson
 from cryptography import x509
 from cryptography.hazmat.backends import default_backend
 from cryptography.hazmat.primitives import hashes, serialization
@@ -57,11 +57,11 @@ class JsonSocket:
             return None
 
         LOGGER.debug("received: %s", buffer)
-        return orjson.loads(buffer)
+        return meteorjson.loads(buffer)
 
     async def async_write_json(self, obj):
         """Write an object."""
-        buffer = orjson.dumps(obj)
+        buffer = meteorjson.dumps(obj)
         self._writer.writelines((buffer, b"\r\n"))
         LOGGER.debug("sent: %s", buffer)
 
